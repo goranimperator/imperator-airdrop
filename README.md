@@ -9,6 +9,10 @@
   the menu bar icon and it goes straight to the AirDrop share sheet.
 </p>
 
+<p align="center">
+  <img src="Resources/Screenshot.png" width="340" alt="The Imperator AirDrop menu bar panel">
+</p>
+
 ## Install
 
 Download the latest zip from [Releases](https://github.com/goranimperator/imperator-airdrop/releases),
@@ -138,7 +142,7 @@ otool -l "build/Imperator AirDrop.app/Contents/MacOS/ImperatorAirdrop" | awk '/L
 | `Sources/MenuBarPanel.swift` | The menu bar panel the app draws itself |
 | `Sources/DragStatusView.swift` | Drag-and-drop and click handling |
 | `Sources/UpdateChecker.swift` | The daily update check and its notification |
-| `Resources/` | Icons and `Info.plist` |
+| `Resources/` | Icons, the README screenshot and `Info.plist` |
 
 Hybrid SwiftUI + AppKit: SwiftUI owns the app lifecycle and the panel's content,
 AppKit owns everything else.

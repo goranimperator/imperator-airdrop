@@ -40,8 +40,8 @@ warranty, under the [MIT license](LICENSE).
 
 Everything happens on the AirDrop icon in the menu bar.
 
-**Single click** opens the panel -- Open AirDrop, Check for updates, Open at
-Login, About, and Quit. It waits half a second before appearing, because the app has to know you
+**Single click** opens the panel -- Open AirDrop, Updates, Open at Login, About,
+and Quit. It waits half a second before appearing, because the app has to know you
 are not on your way to a double click. That pause is deliberate, not a hang.
 
 **Double click** (two clicks within half a second) skips the panel and opens the
@@ -55,9 +55,11 @@ immediately.
 **Right click** opens the same panel as a single click, with no delay.
 
 **Updates.** Once a day the app asks GitHub whether a newer release is out. If
-one is, the panel shows it in a row above the switches, with a **Download**
-button that opens the release page, and macOS shows one notification for that
-version. **Check Now** asks straight away. Updating is still by hand: download
+one is, the **Updates** section of the panel opens itself and shows it with a
+**Download** button that opens the release page, and macOS shows one
+notification for that version. The section is collapsed otherwise: click
+**Updates** to open it, and it holds the **Check for updates** switch and
+**Check Now**, which asks straight away. Updating is still by hand: download
 the zip, replace the app in `/Applications`, and clear the quarantine flag
 again, because a downloaded update meets Gatekeeper exactly like the first
 install:
@@ -76,7 +78,7 @@ come out with curly quotes or a non-breaking space, and `xattr` then answers
 `api.github.com/repos/goranimperator/imperator-airdrop/releases/latest`. It
 sends nothing but the app's name and version as the User-Agent GitHub requires.
 No telemetry, no analytics, nothing about you. Turn it off with the **Check for
-updates** switch in the panel; **Check Now** still works with it off, because
+updates** switch under **Updates** in the panel; **Check Now** still works with it off, because
 that is a request you make yourself. AirDrop itself goes through macOS, not
 through the app.
 

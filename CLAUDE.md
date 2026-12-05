@@ -154,7 +154,7 @@ network code nobody asked for, and do not widen what it sends.
   with the app's name and version as the User-Agent and nothing else.
 - An hourly timer checks once 24 hours have passed since the last *successful*
   check (`lastUpdateCheck`), so a failure retries within the hour.
-- On by default. The **Check for updates** switch in the panel stores
+- On by default. The **Check for updates** switch under `UPDATES` stores
   `checkForUpdates`; **Check Now** runs even with it off.
 - The notification permission is asked only when there is an update to report,
   and `notifiedUpdateVersion` keeps it to one notification per version.
@@ -167,8 +167,12 @@ network code nobody asked for, and do not widen what it sends.
   failed check. Users already on that version number are never told about the
   overwrite, so ship user-facing fixes as a new version.
 
-The panel shows a row above the switches when a newer release is out, and the
-panel's height follows its content: `AppDelegate.refitPanel()` resizes an open
+The update rows sit behind a collapsed `UPDATES` accordion (brandbook 7.4), the
+last band of the panel body above the footer divider. It opens itself once per
+launch when an update first appears, because that panel row is the only place an
+available update shows once notification permission is denied. It opens and
+closes without animation, in the same step as the panel resize. The panel's
+height follows its content: `AppDelegate.refitPanel()` resizes an open
 panel in place, top edge fixed, rather than calling `show(from:)` again, which
 would install a second set of monitors.
 

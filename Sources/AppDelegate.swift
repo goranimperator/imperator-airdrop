@@ -131,6 +131,13 @@ struct PopoverContentView: View {
     let quitAction: () -> Void
     let layoutChanged: () -> Void
 
+    @AppStorage(UpdateChecker.enabledKey) private var checkForUpdates = true
+    @State private var updatesExpanded = false
+    /// State, not storage: opens the accordion once per launch when an update
+    /// first appears, so a user who collapses it again is not fought on every
+    /// status change.
+    @State private var autoExpanded = false
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
@@ -154,52 +161,44 @@ struct PopoverContentView: View {
 
             Divider()
 
-            // The body: the update row when there is one, then the update
-            // switch at the bottom of it. Both sit above the footer, which
-            // holds only Open at Login, About and Quit.
-            // The update row reads as news about the app rather than as one
-            // more thing to operate.
-            if let update = UpdateChecker.shared.available {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.down.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundStyle(AppColors.brand)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Version \(update.version) is out")
-                            .font(.system(size: 12, weight: .medium))
-                        Text("You have \(UpdateChecker.currentVersion)")
-                            .font(.system(size: 10))
+            // Brandbook 7.4, "The UPDATES accordion": a menu bar app with no
+            // settings window keeps the update rows behind an accordion, the
+            // last band of the body, directly above the footer divider. It is
+            // collapsed, and opens itself the first time an update shows up,
+            // because this panel row is the only place an available update is
+            // seen once notification permission is denied.
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    // No animation: the panel resizes in one step, so the rows
+                    // must appear in the same step, not fade in after it.
+                    updatesExpanded.toggle()
+                    layoutChanged()
+                } label: {
+                    HStack {
+                        Text("Updates".uppercased())
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(UpdateChecker.shared.available == nil
+                                             ? Color.secondary : AppColors.brand)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(updatesExpanded ? 90 : 0))
                     }
-                    Spacer()
-                    HoverButton(action: { UpdateChecker.open(update.page) }) {
-                        Text("Download").font(.caption)
-                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.top, 12.5)
+                .padding(.bottom, updatesExpanded ? 0 : 13)
 
-                Divider()
-            }
-
-            // The app has no settings window, so the update switch and Check
-            // Now live here, styled like Open at Login in the footer.
-            VStack(spacing: 8) {
-                UpdatesToggle()
-                HStack {
-                    Text(updateStatus)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer()
-                    HoverButton(action: { Task { await UpdateChecker.shared.check() } }) {
-                        Text("Check Now").font(.caption)
-                    }
-                    .disabled(UpdateChecker.shared.status == .checking)
+                if updatesExpanded {
+                    updateRows
+                        .padding(.horizontal, 16)
+                        .padding(.top, 12)
+                        .padding(.bottom, 13)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
 
             Divider()
 
@@ -227,7 +226,53 @@ struct PopoverContentView: View {
         // the system's `.popover` material down and nothing else, so the tint
         // belongs here again.
         .background(Color.black.opacity(0.15))
-        .onChange(of: UpdateChecker.shared.status) { _, _ in layoutChanged() }
+        .onChange(of: UpdateChecker.shared.status) { _, status in
+            if case .available = status, !autoExpanded {
+                autoExpanded = true
+                updatesExpanded = true
+            }
+            layoutChanged()
+        }
+    }
+
+    /// The two rows from UPDATE-CHECKER.md: the label with the switch on the
+    /// right, then the status line with Download and Check Now on the right.
+    private var updateRows: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Text("Check for updates")
+                    .font(.caption)
+                Spacer()
+                Toggle("", isOn: $checkForUpdates)
+                    .toggleStyle(.switch)
+                    .tint(AppColors.brand)
+                    // scaleEffect shrinks the drawing but not the layout frame,
+                    // so a centre-anchored switch floats about 12pt in from the
+                    // edge. Anchoring the scale at the trailing edge pins it.
+                    .scaleEffect(0.55, anchor: .trailing)
+                    .labelsHidden()
+                    .onChange(of: checkForUpdates) { _, on in
+                        if on { UpdateChecker.shared.checkIfDue() }
+                    }
+            }
+            HStack(spacing: 8) {
+                Text(updateStatus)
+                    .font(.caption)
+                    .foregroundStyle(UpdateChecker.shared.available == nil
+                                     ? Color.secondary : AppColors.brand)
+                    .lineLimit(1)
+                Spacer()
+                if let update = UpdateChecker.shared.available {
+                    HoverButton(action: { UpdateChecker.open(update.page) }) {
+                        Text("Download").font(.caption)
+                    }
+                }
+                HoverButton(action: { Task { await UpdateChecker.shared.check() } }) {
+                    Text("Check Now").font(.caption)
+                }
+                .disabled(UpdateChecker.shared.status == .checking)
+            }
+        }
     }
 
     /// Kept short: it shares a 340pt row with the switch and Check Now. The
@@ -239,32 +284,6 @@ struct PopoverContentView: View {
         case .upToDate: return "Up to date, version \(UpdateChecker.currentVersion)"
         case .failed: return "Could not reach GitHub"
         case .available(let release): return "Version \(release.version) is available"
-        }
-    }
-}
-
-/// The daily update check's switch: the label on the left at full strength and
-/// the switch on the right edge. Turning it back on checks straight away if a
-/// day has passed.
-struct UpdatesToggle: View {
-    @AppStorage(UpdateChecker.enabledKey) private var checkForUpdates = true
-
-    var body: some View {
-        HStack {
-            Text("Check for updates")
-                .font(.system(size: 13))
-            Spacer()
-            Toggle("", isOn: $checkForUpdates)
-                .toggleStyle(.switch)
-                .scaleEffect(0.55)
-                .tint(AppColors.brand)
-                .labelsHidden()
-                // scaleEffect shrinks the drawing but not the layout frame, so
-                // the switch sits 12pt in from the edge it is aligned to.
-                .padding(.trailing, -12)
-                .onChange(of: checkForUpdates) { _, on in
-                    if on { UpdateChecker.shared.checkIfDue() }
-                }
         }
     }
 }

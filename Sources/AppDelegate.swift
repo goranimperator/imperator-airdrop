@@ -175,10 +175,13 @@ struct PopoverContentView: View {
                     layoutChanged()
                 } label: {
                     HStack {
+                        // Stays .secondary whatever the status. Brandbook 7.4: #A01818
+                        // measures 1.04:1 on this material against the 4.5:1 WCAG AA
+                        // asks of small text, so red reads worse than the grey it
+                        // replaces. The accordion opening itself carries the news.
                         Text("Updates".uppercased())
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(UpdateChecker.shared.available == nil
-                                             ? Color.secondary : AppColors.brand)
+                            .foregroundStyle(Color.secondary)
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(.system(size: 11, weight: .medium))

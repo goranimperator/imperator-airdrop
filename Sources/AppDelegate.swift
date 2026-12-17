@@ -248,7 +248,7 @@ struct PopoverContentView: View {
                 Spacer()
                 Toggle("", isOn: $checkForUpdates)
                     .toggleStyle(.switch)
-                    .tint(Color.primary.opacity(0.7))
+                    .tint(AppColors.brand)
                     // scaleEffect shrinks the drawing but not the layout frame,
                     // so a centre-anchored switch floats about 12pt in from the
                     // edge. Anchoring the scale at the trailing edge pins it.

@@ -248,7 +248,7 @@ struct PopoverContentView: View {
                 Spacer()
                 Toggle("", isOn: $checkForUpdates)
                     .toggleStyle(.switch)
-                    .tint(AppColors.brand)
+                    .tint(Color.primary.opacity(0.7))
                     // scaleEffect shrinks the drawing but not the layout frame,
                     // so a centre-anchored switch floats about 12pt in from the
                     // edge. Anchoring the scale at the trailing edge pins it.
@@ -261,8 +261,7 @@ struct PopoverContentView: View {
             HStack(spacing: 8) {
                 Text(updateStatus)
                     .font(.caption)
-                    .foregroundStyle(UpdateChecker.shared.available == nil
-                                     ? Color.secondary : AppColors.brand)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
                 Spacer()
                 if let update = UpdateChecker.shared.available {

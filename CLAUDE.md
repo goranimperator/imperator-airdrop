@@ -40,17 +40,17 @@ that copy. A passing local build is not evidence about what users receive.
 
 AppKit picks which generation of a control to draw from the `sdk` field in the
 binary's `LC_BUILD_VERSION`, not from the macOS it runs on. `-target` alone sets
-both `minos` and `sdk` to `MIN_MACOS`, which would freeze the app on macOS 14 era
-controls forever.
+both `minos` and `sdk` to `MIN_MACOS`, so the stamp would stop following Xcode
+upgrades.
 
 The Makefile therefore keeps two values apart:
 
-- `MIN_MACOS = 14` -- the oldest macOS the app runs on, via `-target`. Matches
-  `LSMinimumSystemVersion`. 14 is the real floor because SwiftUI's
-  `onChange(of:initial:_:)` does not exist on 13.
-- `PLATFORM_VERSION` -- `-Xlinker -platform_version` flags that stamp the
-  installed SDK while leaving the minimum alone. The brandbook sanctions this
-  over raising the minimum when an app has to keep running on older macOS.
+- `MIN_MACOS = 27.3`: the oldest macOS the app runs on, via `-target`. Matches
+  `LSMinimumSystemVersion`. Every Imperator app requires macOS 27.3 (Goran,
+  2026-12-19).
+- `PLATFORM_VERSION`: `-Xlinker -platform_version` flags that stamp the
+  installed SDK separately from the minimum, so the stamp follows each Xcode
+  upgrade.
 
 Verify after any build, both numbers:
 
@@ -58,8 +58,9 @@ Verify after any build, both numbers:
 otool -l "build/Imperator AirDrop.app/Contents/MacOS/ImperatorAirdrop" | awk '/LC_BUILD_VERSION/,/^$/' | grep -E "minos|sdk"
 ```
 
-Expect `minos 14.0` and `sdk 27.0`. If `sdk` equals `minos`, the linker flags did
-not take and every control in the app is the old generation.
+Expect `minos 27.3` and the installed SDK, `sdk 27.3` on Xcode 27.3. Once Xcode
+moves on, an `sdk` still equal to `minos` means the linker flags did not take and
+every control in the app is the old generation.
 
 Measured on macOS 27: a SwiftUI `Toggle` in `.switch` style reports a fitting
 size of 54x24pt, and `controlSize` no longer changes it. That is the view's

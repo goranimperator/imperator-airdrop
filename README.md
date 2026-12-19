@@ -29,8 +29,7 @@ Or try to open it once, then allow it in **System Settings > Privacy & Security 
 Open Anyway**. Right-click and **Open** no longer gets past Gatekeeper on macOS 15
 and later.
 
-Requires macOS 14 or later, Apple silicon. Built and tested on macOS 27 only --
-older versions are expected to work but have not been verified.
+Requires macOS 27.3 or later, Apple silicon. Built and tested on macOS 27.3.
 
 Install at your own risk. The app is not notarized and carries no Apple
 Developer signature, so macOS cannot vouch for it. It is provided as is, with no
@@ -135,8 +134,8 @@ every Imperator app shares; the Makefile keeps the build, `dist` and the release
 `MIN_MACOS` in the Makefile sets the oldest macOS the app runs on. It is separate
 from the SDK the app is built against, which the `PLATFORM_VERSION` linker flags
 stamp from whatever Xcode is installed. AppKit reads that SDK stamp to decide
-which generation of controls to draw, so the app keeps a macOS 14 minimum while
-still drawing current controls on macOS 27.
+which generation of controls to draw, so the stamp follows each Xcode upgrade
+while the minimum stays at macOS 27.3.
 
 Check both after a build:
 

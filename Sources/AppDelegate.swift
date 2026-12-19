@@ -1,4 +1,5 @@
 import Cocoa
+import Observation
 import SwiftUI
 import ServiceManagement
 
@@ -33,8 +34,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private func openPanelForScreenshot() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, let button = self.statusItem.button else { return }
+            // AppKit runs this on the main thread; the app builds in Swift 5 mode.
+            MainActor.assumeIsolated { LaunchAtLogin.shared.refresh() }
             self.panel.show(from: button)
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
             self.panel.makeKey()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 print("panel-window \(self.panel.windowNumber)")
@@ -100,8 +103,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             closePopover()
         } else {
             guard let button = statusItem.button else { return }
+            // AppKit runs this on the main thread; the app builds in Swift 5 mode.
+            MainActor.assumeIsolated { LaunchAtLogin.shared.refresh() }
             panel.show(from: button)
-            NSApp.activate(ignoringOtherApps: true)
+            // Active and key, or AppKit draws the switches in their inactive grey and
+            // Escape goes to the app in front (brandbook 6.1).
+            NSApp.activate()
             panel.makeKey()
         }
     }
@@ -112,7 +119,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
 
     @objc private func showAbout() {
         if let existing = aboutPanel, existing.isVisible {
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
             existing.makeKeyAndOrderFront(nil)
             return
         }
@@ -120,7 +127,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         created.center()
         // Ordering front is not enough from an LSUIElement app: without the
         // activation the panel is created behind whatever the user was in.
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         created.makeKeyAndOrderFront(nil)
         aboutPanel = created
     }
@@ -317,33 +324,56 @@ struct PopoverContentView: View {
     }
 }
 
+/// Brandbook 7.2: the login item behind the Open at Login switch, one shared value.
+@MainActor
+@Observable
+final class LaunchAtLogin {
+    static let shared = LaunchAtLogin()
+
+    private(set) var isEnabled = SMAppService.mainApp.status == .enabled
+
+    func refresh() {
+        isEnabled = SMAppService.mainApp.status == .enabled
+    }
+
+    /// The click, and the only path that writes.
+    func set(_ enabled: Bool) {
+        isEnabled = enabled   // the switch follows the click at once
+        let service = SMAppService.mainApp
+        do {
+            if enabled { try service.register() } else { try service.unregister() }
+        } catch {}
+        // A login item switched off in System Settings needs the user's approval there.
+        if enabled, service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        refresh()   // what macOS did, not what was asked
+    }
+}
+
 struct LaunchAtLoginToggle: View {
-    @State private var isEnabled = SMAppService.mainApp.status == .enabled
+    private let login = LaunchAtLogin.shared
 
     var body: some View {
-        // Brand book 7.2: 8pt from the label to the drawn switch. Scaled from its
-        // centre, the switch left 12pt of its 54pt layout box empty on the
-        // label's side and drew the gap at 19pt.
+        let isOn = login.isEnabled
+        // Brand book 7.2: 8pt from the label to the drawn switch, scaled from the
+        // label's side.
         HStack(spacing: 8) {
             Text("Open at Login")
                 .font(.caption)
-            Toggle("", isOn: $isEnabled)
+            // A binding with an action, never onChange: the click is the only write.
+            Toggle("", isOn: Binding(get: { isOn }, set: { login.set($0) }))
                 .toggleStyle(.switch)
                 .scaleEffect(0.55, anchor: .leading)
                 .tint(AppColors.brand)
                 .labelsHidden()
-                .onChange(of: isEnabled) { _, newValue in
-                    do {
-                        if newValue { try SMAppService.mainApp.register() }
-                        else { try SMAppService.mainApp.unregister() }
-                    } catch {
-                        isEnabled = SMAppService.mainApp.status == .enabled
-                    }
-                }
         }
         // Brandbook 7.2: see the note on the update row. Without this the footer
         // band is 48pt tall instead of 40pt and its text floats in extra space.
         .frame(height: 16)
+        // Login Items can change in System Settings: read macOS again whenever it shows.
+        .onAppear { login.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            login.refresh()
+        }
     }
 }
 

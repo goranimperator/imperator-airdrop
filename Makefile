@@ -4,24 +4,23 @@ BINARY = $(BUNDLE)/Contents/MacOS/ImperatorAirdrop
 SOURCES = $(wildcard Sources/*.swift)
 # Without an explicit -target, swiftc stamps the build machine's OS as the
 # minimum, so the binary refuses to launch on anything older. Keep this in sync
-# with LSMinimumSystemVersion in Info.plist. 14 is the real floor: SwiftUI's
-# onChange(of:initial:_:) does not exist on 13.
-MIN_MACOS = 14
+# with LSMinimumSystemVersion in Info.plist. Every Imperator app requires macOS
+# 27.3 (brandbook, Toolchain and SDK).
+MIN_MACOS = 27.3
 TARGET = $(shell uname -m)-apple-macos$(MIN_MACOS)
 
 # AppKit picks which generation of controls to draw from the sdk field in
 # LC_BUILD_VERSION, not from the macOS it is running on. -target sets both minos
-# and sdk to MIN_MACOS, which would draw macOS 14 era controls forever. These
-# linker flags stamp the real SDK while leaving the minimum alone, so the app
-# keeps running on macOS 14 and still draws current controls on macOS 27.
+# and sdk to MIN_MACOS, so the stamp would stop following Xcode upgrades. These
+# linker flags stamp the installed SDK separately from the minimum.
 SDK_VERSION = $(shell xcrun --sdk macosx --show-sdk-version)
 PLATFORM_VERSION = -Xlinker -platform_version -Xlinker macos \
-	-Xlinker $(MIN_MACOS).0 -Xlinker $(SDK_VERSION)
+	-Xlinker $(MIN_MACOS) -Xlinker $(SDK_VERSION)
 DIST = dist
 ZIP = $(DIST)/Imperator-AirDrop-$(VERSION).zip
 # The GitHub release notes. check-version, release and the build numbers come
 # from imperator.mk, the release part shared by every Imperator app (brandbook).
-RELEASE_NOTES = Menu bar AirDrop utility for macOS. The app checks GitHub once a day for a newer release and shows it in the panel; updating is still by hand. Ad-hoc signed with no Apple Developer ID, so Gatekeeper blocks the first launch. After moving the app to /Applications, clear the quarantine flag, and again after every update: \`xattr -dr com.apple.quarantine \"/Applications/$(APP_NAME).app\"\`.
+RELEASE_NOTES = Menu bar AirDrop utility for macOS. The app checks GitHub once a day for a newer release and shows it in the panel; updating is still by hand. Requires macOS 27.3. Ad-hoc signed with no Apple Developer ID, so Gatekeeper blocks the first launch. After moving the app to /Applications, clear the quarantine flag, and again after every update: \`xattr -dr com.apple.quarantine \"/Applications/$(APP_NAME).app\"\`.
 
 .PHONY: all clean run install dist readme-screenshot
 

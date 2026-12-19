@@ -225,7 +225,7 @@ class DropTargetView: NSView {
     }
 
     private func showAlert(title: String, message: String) {
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message

@@ -211,14 +211,14 @@ struct PopoverContentView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 16)
-                .padding(.top, 12.5)
-                .padding(.bottom, updatesExpanded ? 0 : 13)
+                .padding(.top, 12)
+                .padding(.bottom, updatesExpanded ? 0 : 12)
 
                 if updatesExpanded {
                     updateRows
                         .padding(.horizontal, 16)
                         .padding(.top, 12)
-                        .padding(.bottom, 13)
+                        .padding(.bottom, 12)
                 }
             }
 
@@ -240,7 +240,7 @@ struct PopoverContentView: View {
                 .buttonStyle(PressedButtonStyle())
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
         }
         .frame(width: 340)
         // Brandbook 6.1: the tint over the panel's material, which is what
@@ -279,6 +279,10 @@ struct PopoverContentView: View {
                         if on { UpdateChecker.shared.checkIfDue() }
                     }
             }
+            // Brandbook 7.2: the scaled switch draws about 13pt tall but keeps its
+            // 24pt layout height. Holding the row to the text's height keeps the
+            // gap above and below the same as every other row.
+            .frame(height: 16)
             HStack(spacing: 8) {
                 Text(updateStatus)
                     .font(.caption)
@@ -334,6 +338,9 @@ struct LaunchAtLoginToggle: View {
                     }
                 }
         }
+        // Brandbook 7.2: see the note on the update row. Without this the footer
+        // band is 48pt tall instead of 40pt and its text floats in extra space.
+        .frame(height: 16)
     }
 }
 

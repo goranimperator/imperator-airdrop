@@ -13,9 +13,11 @@ make dist VERSION=1.0.0       # Build + zip to dist/ -- no git or remote writes
 make release VERSION=1.0.0    # Bump Info.plist, commit, tag, push, publish GitHub release
 ```
 
+`check-version` and `release` come from `imperator.mk`, the release part every Imperator app shares. It is copied from the brandbook (`docs/drafts/templates/imperator.mk` in `imperator-apps-brandbook`); change it there, not here. Versions may carry a fourth component for a small fix (`1.1.3.1`); `UpdateChecker.isNewer` compares every component.
+
 Always use `make install` after code changes -- it handles killing the old process, cleaning, rebuilding, codesigning, and launching in one step.
 
-`make release` requires `gh` (GitHub CLI) and a clean working tree. Tags are plain semver (`v1.0.0`); the app name lives in the release title, not the tag. `CFBundleVersion` is set from the git commit count.
+`make release` requires `gh` (GitHub CLI) and a clean working tree. Tags are `v` plus the version (`v1.0.0`, or `v1.0.0.1` for a small fix); the app name lives in the release title, not the tag. `CFBundleVersion` is set from the git commit count.
 
 ### Before every release
 

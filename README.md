@@ -125,8 +125,10 @@ make release VERSION=1.0.0
 ```
 
 Requires the [GitHub CLI](https://cli.github.com) (`brew install gh`, then
-`gh auth login`). The working tree must be clean. Tags are plain semver
-(`v1.0.0`); the release title carries the app name.
+`gh auth login`). The working tree must be clean. Tags are `v` plus the version
+(`v1.0.0`, or `v1.0.0.1` for a small fix); the release title carries the app name.
+The `check-version` and `release` targets live in `imperator.mk`, the release part
+every Imperator app shares; the Makefile keeps the build, `dist` and the release notes.
 
 ### Deployment target
 
@@ -152,6 +154,8 @@ otool -l "build/Imperator AirDrop.app/Contents/MacOS/ImperatorAirdrop" | awk '/L
 | `Sources/DragStatusView.swift` | Drag-and-drop and click handling |
 | `Sources/UpdateChecker.swift` | The daily update check and its notification |
 | `Resources/` | Icons, the README screenshot and `Info.plist` |
+| `Makefile` | Build, install, `dist`, the README screenshot and the release notes |
+| `imperator.mk` | The release part shared by every Imperator app, copied from the brandbook |
 
 Hybrid SwiftUI + AppKit: SwiftUI owns the app lifecycle and the panel's content,
 AppKit owns everything else.

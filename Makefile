@@ -25,9 +25,14 @@ RELEASE_NOTES = Menu bar AirDrop utility for macOS. The app checks GitHub once a
 
 .PHONY: all clean run install dist readme-screenshot
 
-all: $(BUNDLE)
+# The bundle path has a space in it, and make splits a target on spaces: used as
+# a target, $(BUNDLE) was two targets and every build compiled and signed twice.
+# A stamp file without a space stands in for the bundle.
+STAMP = build/.built
 
-$(BUNDLE): $(SOURCES) Resources/Info.plist Resources/AppIcon.icns
+all: $(STAMP)
+
+$(STAMP): $(SOURCES) Resources/Info.plist Resources/AppIcon.icns Resources/AirDropIcon.png Resources/AirDropIcon@2x.png
 	@mkdir -p "$(BUNDLE)/Contents/MacOS"
 	@mkdir -p "$(BUNDLE)/Contents/Resources"
 	swiftc $(SOURCES) -target $(TARGET) $(PLATFORM_VERSION) -o "$(BINARY)" -framework Cocoa -framework SwiftUI -framework ServiceManagement
@@ -36,6 +41,7 @@ $(BUNDLE): $(SOURCES) Resources/Info.plist Resources/AppIcon.icns
 	cp Resources/AirDropIcon.png "$(BUNDLE)/Contents/Resources/AirDropIcon.png"
 	cp Resources/AirDropIcon@2x.png "$(BUNDLE)/Contents/Resources/AirDropIcon@2x.png"
 	codesign --sign - --force --deep "$(BUNDLE)"
+	@touch $(STAMP)
 	@echo "Built: $(BUNDLE)"
 
 install: clean all

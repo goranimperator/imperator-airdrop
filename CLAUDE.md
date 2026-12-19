@@ -66,7 +66,11 @@ size of 54x24pt, and `controlSize` no longer changes it. That is the view's
 fitting size, not what macOS draws: the system switch in System Settings is
 36x16pt. Both are 2.25:1, so `scaleEffect(0.55)` keeps the system's proportions
 and lands at 30x13pt, deliberately smaller than the system control. Do not
-rescale to match System Settings pixel for pixel.
+rescale to match System Settings pixel for pixel. `scaleEffect` keeps the full
+54pt layout width, so the switch is scaled from the side that faces its neighbour:
+`.trailing` at the end of a row, `.leading` with 8pt spacing beside the Open at
+Login label, so that gap is 8pt as drawn (brandbook 7.2; it drew 19pt from the
+centre). The header glyph fills its 16pt image, so it needs no pull-out (9.1).
 
 ## Menu bar panel
 
@@ -76,12 +80,12 @@ do not restate them from memory here, read them there.
 
 The short version, all of it measured rather than assumed:
 
-- `MenuBarPanel.cornerRadius = 18.25` is the value set, not the value drawn.
-  `NSVisualEffectView` blends its edge and draws roughly 0.75pt tighter than the
-  radius it is given, so 18.25 draws 17.50pt. Setting 17.5 drew 16.75.
-- 17.50pt is what macOS 27 draws around Control Centre's Wi-Fi panel. A plain
-  titled window is 17.25, so a menu bar panel is a window corner, not a popover one.
-- The corner is `.circular`, not `.continuous`.
+- `MenuBarPanel.cornerRadius = 16.75` with `cornerCurve = .continuous` is the
+  corner macOS 27.3 draws on its own menu bar panels: Control Centre's Sound panel,
+  read on its alpha silhouette on 2026-12-19, matches it within 0.24px rms, and no
+  circular radius comes within 0.7px. The panel's own capture reads exactly the
+  radius it is given; there is no offset for the effect view. (Until then it was
+  18.25 circular, fitted on macOS 27.0's Wi-Fi panel.)
 - `NSPopover` is not an option: it draws 26.25pt from a binary stamped `sdk 27.0`
   and 9.5pt from one stamped `sdk 14.0`, and exposes no radius to set.
 - No arrow and no open or close animation. macOS 27's own menu bar panels have
@@ -102,7 +106,8 @@ Verify the corner on the real window, never on a render:
 screencapture -x -o -l <window id> /tmp/panel.png
 ```
 
-Fit a circle to the bottom corner. It should land on 35.0 device pixels, 17.50pt.
+Compare its corner with a system menu bar panel captured the same way, row by row
+on the alpha = 0.5 edge (brandbook 6.1): it should match within about 0.25px rms.
 
 ## Architecture
 

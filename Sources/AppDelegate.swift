@@ -70,7 +70,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             layoutChanged: { [weak self] in self?.refitPanel() }
         )
         // A MenuBarPanel rather than an NSPopover. macOS 27 draws its own menu
-        // bar panels as plain rounded rectangles: a 17.50 pt corner, no arrow
+        // bar panels as plain rounded rectangles: a 16.75 pt continuous corner, no arrow
         // and no animation, measured off Control Centre's Wi-Fi panel. An
         // NSPopover draws none of that and exposes none of it for adjustment.
         // No fixed contentHeight: the update row comes and goes, so the
@@ -321,12 +321,15 @@ struct LaunchAtLoginToggle: View {
     @State private var isEnabled = SMAppService.mainApp.status == .enabled
 
     var body: some View {
-        HStack(spacing: 6) {
+        // Brand book 7.2: 8pt from the label to the drawn switch. Scaled from its
+        // centre, the switch left 12pt of its 54pt layout box empty on the
+        // label's side and drew the gap at 19pt.
+        HStack(spacing: 8) {
             Text("Open at Login")
                 .font(.caption)
             Toggle("", isOn: $isEnabled)
                 .toggleStyle(.switch)
-                .scaleEffect(0.55)
+                .scaleEffect(0.55, anchor: .leading)
                 .tint(AppColors.brand)
                 .labelsHidden()
                 .onChange(of: isEnabled) { _, newValue in

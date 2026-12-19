@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 make install                  # Clean build, kill old process, install to /Applications, launch
 make run                      # Clean build, launch from build/
 make clean                    # Remove build/
+make readme-screenshot        # Open the panel via --readme-screenshot, capture it to Resources/Screenshot.png
 make dist VERSION=1.0.0       # Build + zip to dist/ -- no git or remote writes
 make release VERSION=1.0.0    # Bump Info.plist, commit, tag, push, publish GitHub release
 ```
@@ -185,7 +186,7 @@ real build back.
 
 ## AirDrop
 
-Uses `NSSharingService(named: .sendViaAirDrop)`. Auto-triggers after 1s hover during drag (reads URLs from drag pasteboard via timer). A red badge window (18x18 borderless `NSWindow`) follows the cursor during drag hover.
+Uses `NSSharingService(named: .sendViaAirDrop)`. Auto-triggers after 1s hover during drag (reads URLs from drag pasteboard via timer). A badge window (18x18 borderless `NSWindow`) follows the cursor during drag hover. The badge is drawn in code (`DragStatusView.makeBadge`): the white AirDrop symbol on a `NSColor.systemBlue` disc, like the AirDrop icon in Finder's sidebar. The blue is a declared exception to the brandbook's no-macOS-blue rule (brandbook decision D-67).
 
 ## Brand Guidelines
 
@@ -200,7 +201,7 @@ Follows the Imperator Apps BrandBook (`github.com/goranimperator/imperator-apps-
 
 ## Resources
 
-PNG assets in `Resources/` -- menu bar icon (AirDropIcon), cursor drag badge (DragBadge), app icon (AppIcon.icns). Menu bar icon uses `isTemplate = true` for system tinting. Badge uses `isTemplate = false` (fixed red color).
+PNG assets in `Resources/` -- menu bar icon (AirDropIcon), app icon (AppIcon.icns). Menu bar icon uses `isTemplate = true` for system tinting. The drag badge has no image file: it is drawn in code (`DragStatusView.makeBadge`).
 
 ## Git
 

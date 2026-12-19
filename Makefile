@@ -26,7 +26,20 @@ BUILD_NUMBER = $(shell git rev-list --count HEAD)
 # `dist` commits nothing, so the plain count is correct there.
 RELEASE_BUILD_NUMBER = $(shell echo $$(( $(shell git rev-list --count HEAD) + 1 )))
 
-.PHONY: all clean run install dist release check-version
+.PHONY: all clean run install dist release check-version readme-screenshot
+
+# Replace the README screenshot with the real panel, captured from its own window
+# (material and corners included, not a render). The terminal that runs it needs
+# Screen Recording, because screencapture -l does the capture.
+readme-screenshot: all
+	@"$(BINARY)" --readme-screenshot > build/readme-shot.log & \
+	pid=$$!; \
+	for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.5; grep -q panel-window build/readme-shot.log && break; done; \
+	win=$$(sed -n 's/^panel-window //p' build/readme-shot.log); \
+	if [ -z "$$win" ]; then kill $$pid; echo "no panel window reported"; exit 1; fi; \
+	screencapture -x -o -l $$win Resources/Screenshot.png; \
+	kill $$pid; \
+	echo "Saved: Resources/Screenshot.png (window $$win)"
 
 all: $(BUNDLE)
 
@@ -38,8 +51,6 @@ $(BUNDLE): $(SOURCES) Resources/Info.plist Resources/AppIcon.icns
 	cp Resources/AppIcon.icns "$(BUNDLE)/Contents/Resources/AppIcon.icns"
 	cp Resources/AirDropIcon.png "$(BUNDLE)/Contents/Resources/AirDropIcon.png"
 	cp Resources/AirDropIcon@2x.png "$(BUNDLE)/Contents/Resources/AirDropIcon@2x.png"
-	cp Resources/DragBadge.png "$(BUNDLE)/Contents/Resources/DragBadge.png"
-	cp Resources/DragBadge@2x.png "$(BUNDLE)/Contents/Resources/DragBadge@2x.png"
 	codesign --sign - --force --deep "$(BUNDLE)"
 	@echo "Built: $(BUNDLE)"
 

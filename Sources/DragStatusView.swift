@@ -82,9 +82,7 @@ class DropTargetView: NSView {
             win.hasShadow = false
 
             let imageView = NSImageView(frame: NSRect(x: 0, y: 0, width: size, height: size))
-            let badge = Bundle.main.image(forResource: "DragBadge")
-            badge?.isTemplate = false
-            imageView.image = badge
+            imageView.image = Self.makeBadge(size: size)
             imageView.imageScaling = .scaleProportionallyUpOrDown
             win.contentView = imageView
 
@@ -93,6 +91,28 @@ class DropTargetView: NSView {
 
         updateBadgePosition(sender)
         badgeWindow?.orderFront(nil)
+    }
+
+    /// A white AirDrop symbol on a macOS system blue disc, the way the AirDrop
+    /// icon looks in Finder's sidebar. The blue is a declared exception to
+    /// brandbook section 14 (decision D-67): it mirrors a system symbol the user
+    /// already knows, so it reads as "AirDrop" at a glance beside the pointer.
+    private static func makeBadge(size: CGFloat) -> NSImage {
+        NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
+            NSColor.systemBlue.setFill()
+            NSBezierPath(ovalIn: rect).fill()
+            if let symbol = Bundle.main.image(forResource: "AirDropIcon") {
+                let inset = rect.insetBy(dx: rect.width * 0.2, dy: rect.height * 0.2)
+                let white = NSImage(size: inset.size, flipped: false) { r in
+                    symbol.draw(in: r)
+                    NSColor.white.set()
+                    r.fill(using: .sourceAtop)
+                    return true
+                }
+                white.draw(in: inset)
+            }
+            return true
+        }
     }
 
     private func updateBadgePosition(_ sender: NSDraggingInfo) {

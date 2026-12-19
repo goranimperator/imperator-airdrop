@@ -4,15 +4,6 @@ import ServiceManagement
 
 enum AppColors {
     static let brand = Color(red: 0xa0/255.0, green: 0x18/255.0, blue: 0x18/255.0)
-    static let brandFaded = brand.opacity(0.25)
-    static let accent = Color(red: 0.43, green: 0.05, blue: 0.05)
-    static let brandNS = NSColor(red: 0xa0/255.0, green: 0x18/255.0, blue: 0x18/255.0, alpha: 1.0)
-}
-
-extension View {
-    func expandTapTarget() -> some View {
-        contentShape(Rectangle())
-    }
 }
 
 class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
@@ -28,8 +19,28 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
 
         setupPopover()
         setupStatusItem()
-        setupEventMonitor()
         UpdateChecker.shared.start()
+
+        if CommandLine.arguments.contains("--readme-screenshot") {
+            openPanelForScreenshot()
+        }
+    }
+
+    /// `make readme-screenshot`: opens the panel without a click and prints its
+    /// window number, so the Makefile can capture exactly that window with
+    /// `screencapture -l` (the real window, material and corners included, not a
+    /// render). Nothing else changes; the Makefile quits the process afterwards.
+    private func openPanelForScreenshot() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, let button = self.statusItem.button else { return }
+            self.panel.show(from: button)
+            NSApp.activate(ignoringOtherApps: true)
+            self.panel.makeKey()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                print("panel-window \(self.panel.windowNumber)")
+                fflush(stdout)
+            }
+        }
     }
 
     private func setupStatusItem() {
@@ -82,11 +93,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             self.panel.setContentSize(NSSize(width: self.panel.frame.width, height: height))
             self.panel.setFrameTopLeftPoint(NSPoint(x: self.panel.frame.minX, y: top))
         }
-    }
-
-    private func setupEventMonitor() {
-        // The click-outside dismissal lives in MenuBarPanel, which owns the
-        // same monitor plus the exception for the status item's own click.
     }
 
     @objc private func togglePopover() {
@@ -145,17 +151,30 @@ struct PopoverContentView: View {
                     Image(nsImage: icon)
                         .renderingMode(.template)
                         .resizable()
-                        .frame(width: 14, height: 14)
+                        .frame(width: 16, height: 16)
                         .foregroundStyle(.white)
                 }
                 Text("Imperator AirDrop")
                     .font(.headline)
                 Spacer()
-                HoverButton(action: openAirDropAction) {
-                    Text("Open AirDrop")
-                        .font(.caption)
-                }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+
+            Divider()
+
+            // Brandbook 9.1: the header holds the glyph and the name, nothing else.
+            // The app's one action is a red button in the body (7.1, D-63).
+            Button(action: openAirDropAction) {
+                Text("Open AirDrop")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(AppColors.brand))
+                    .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            .buttonStyle(PressedButtonStyle())
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
 
@@ -209,14 +228,16 @@ struct PopoverContentView: View {
             HStack {
                 LaunchAtLoginToggle()
                 Spacer()
-                HoverButton(action: aboutAction) {
+                Button(action: aboutAction) {
                     Text("About")
                         .font(.caption)
                 }
-                HoverButton(action: quitAction) {
+                .buttonStyle(PressedButtonStyle())
+                Button(action: quitAction) {
                     Text("Quit")
                         .font(.caption)
                 }
+                .buttonStyle(PressedButtonStyle())
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -265,13 +286,15 @@ struct PopoverContentView: View {
                     .lineLimit(1)
                 Spacer()
                 if let update = UpdateChecker.shared.available {
-                    HoverButton(action: { UpdateChecker.open(update.page) }) {
+                    Button(action: { UpdateChecker.open(update.page) }) {
                         Text("Download").font(.caption)
                     }
+                    .buttonStyle(PressedButtonStyle())
                 }
-                HoverButton(action: { Task { await UpdateChecker.shared.check() } }) {
+                Button(action: { Task { await UpdateChecker.shared.check() } }) {
                     Text("Check Now").font(.caption)
                 }
+                .buttonStyle(PressedButtonStyle())
                 .disabled(UpdateChecker.shared.status == .checking)
             }
         }
@@ -292,7 +315,6 @@ struct PopoverContentView: View {
 
 struct LaunchAtLoginToggle: View {
     @State private var isEnabled = SMAppService.mainApp.status == .enabled
-    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -312,24 +334,16 @@ struct LaunchAtLoginToggle: View {
                     }
                 }
         }
-        .opacity(isHovered ? 1.0 : 0.45)
-        .animation(.easeInOut(duration: 0.2), value: isHovered)
-        .onHover { isHovered = $0 }
     }
 }
 
-struct HoverButton<Label: View>: View {
-    let action: () -> Void
-    @ViewBuilder let label: () -> Label
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) { label() }
-            .buttonStyle(.plain)
+/// Brandbook 7.1: a button has no hover state. Full opacity at all times; the
+/// only feedback is 0.7 while the mouse button is held down.
+struct PressedButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
             .foregroundStyle(.primary)
-            .opacity(isHovered ? 1.0 : 0.45)
-            .animation(.easeInOut(duration: 0.2), value: isHovered)
-            .onHover { isHovered = $0 }
+            .opacity(configuration.isPressed ? 0.7 : 1.0)
     }
 }
 
@@ -382,7 +396,6 @@ enum AboutPanel {
 
 /// Brandbook 10.3, in its order: icon, name, version, copyright, website.
 struct AboutView: View {
-    @State private var isLinkHovered = false
 
     /// Both read from the bundle, so the panel cannot claim a version the build
     /// does not carry.
@@ -436,14 +449,13 @@ struct AboutView: View {
             Button {
                 NSWorkspace.shared.open(AboutView.websiteURL)
             } label: {
-                Text("goranimperator.com")
+                // Brandbook 10.3: the version line's colour, never red, never underlined.
+                Text("www.goranimperator.com")
                     .font(.caption)
-                    .foregroundStyle(AppColors.brand)
-                    .underline(isLinkHovered)
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
-            .onHover { isLinkHovered = $0 }
-            .help("Open goranimperator.com")
+            .buttonStyle(PressedButtonStyle())
+            .help("Open www.goranimperator.com")
         }
         .padding(24)
         .frame(width: AboutPanel.width)

@@ -37,7 +37,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             // AppKit runs this on the main thread; the app builds in Swift 5 mode.
             MainActor.assumeIsolated { LaunchAtLogin.shared.refresh() }
             self.panel.show(from: button)
-            NSApp.activate()
+            NSApp.activate(ignoringOtherApps: true)
             self.panel.makeKey()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 print("panel-window \(self.panel.windowNumber)")
@@ -108,7 +108,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             panel.show(from: button)
             // Active and key, or AppKit draws the switches in their inactive grey and
             // Escape goes to the app in front (brandbook 6.1).
-            NSApp.activate()
+            NSApp.activate(ignoringOtherApps: true)
             panel.makeKey()
         }
     }
@@ -119,7 +119,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
 
     @objc private func showAbout() {
         if let existing = aboutPanel, existing.isVisible {
-            NSApp.activate()
+            NSApp.activate(ignoringOtherApps: true)
             existing.makeKeyAndOrderFront(nil)
             return
         }
@@ -127,7 +127,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         created.center()
         // Ordering front is not enough from an LSUIElement app: without the
         // activation the panel is created behind whatever the user was in.
-        NSApp.activate()
+        NSApp.activate(ignoringOtherApps: true)
         created.makeKeyAndOrderFront(nil)
         aboutPanel = created
     }

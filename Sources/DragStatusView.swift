@@ -5,6 +5,10 @@ class DropTargetView: NSView {
     var onTogglePopover: (() -> Void)?
     var onClosePopover: (() -> Void)?
     private var hoverTimer: Timer?
+    /// The pasteboard of the drag that started `hoverTimer`. Kept on the view
+    /// because the timer's block is `@Sendable` and `NSPasteboard` is not, so the
+    /// block cannot capture it.
+    private var hoverPasteboard: NSPasteboard?
     private var hasFiredAirDrop = false
     private var badgeWindow: NSWindow?
     private var clickTimer: Timer?
@@ -46,7 +50,9 @@ class DropTargetView: NSView {
         clickTimer?.invalidate()
         clickTimer = Timer.scheduledTimer(withTimeInterval: Self.doubleClickWindow,
                                           repeats: false) { [weak self] _ in
-            self?.showMenu()
+            // Scheduled from a mouse event on the main thread, so the timer fires on
+            // the main run loop. A Task would add a run loop turn to the click window.
+            MainActor.assumeIsolated { self?.showMenu() }
         }
     }
 
@@ -96,7 +102,11 @@ class DropTargetView: NSView {
     /// icon looks in Finder's sidebar. The blue is a declared exception to
     /// brandbook section 14 (decision D-67): it mirrors a system symbol the user
     /// already knows, so it reads as "AirDrop" at a glance beside the pointer.
-    private static func makeBadge(size: CGFloat) -> NSImage {
+    ///
+    /// Nonisolated: NSImage.h says the drawing handler may be invoked on whatever
+    /// thread the image is drawn on. Main actor code there would trap off the main
+    /// thread, so the handlers touch nothing but their own drawing.
+    nonisolated private static func makeBadge(size: CGFloat) -> NSImage {
         NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
             NSColor.systemBlue.setFill()
             NSBezierPath(ovalIn: rect).fill()
@@ -140,9 +150,13 @@ class DropTargetView: NSView {
         showBadge(near: sender)
         hasFiredAirDrop = false
 
-        let pasteboard = sender.draggingPasteboard
+        hoverPasteboard = sender.draggingPasteboard
         hoverTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: false) { [weak self] _ in
-            self?.triggerAirDrop(from: pasteboard)
+            // Scheduled from a drag event on the main thread, so it fires on the main run loop.
+            MainActor.assumeIsolated {
+                guard let self, let pasteboard = self.hoverPasteboard else { return }
+                self.triggerAirDrop(from: pasteboard)
+            }
         }
 
         return .generic

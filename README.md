@@ -113,14 +113,14 @@ the real panel window. The terminal that runs it needs Screen Recording permissi
 Build a zip without touching git or the remote:
 
 ```bash
-make dist VERSION=1.0.0
+make dist VERSION=x.y.z
 ```
 
-Cut a full release -- bumps `Info.plist`, commits, tags `v1.0.0`, pushes, and
+Cut a full release -- bumps `Info.plist`, commits, tags `vx.y.z`, pushes, and
 publishes a GitHub release with the zip attached:
 
 ```bash
-make release VERSION=1.0.0
+make release VERSION=x.y.z
 ```
 
 Requires the [GitHub CLI](https://cli.github.com) (`brew install gh`, then
@@ -161,8 +161,8 @@ AppKit owns everything else.
 
 The menu bar panel is an `NSPanel` the app draws rather than an `NSPopover`, so it
 matches what macOS 27 draws for its own menu bar panels: a plain rounded rectangle
-with no arrow and no open or close animation. The measurements behind that live in
-`Sources/MenuBarPanel.swift`.
+with a 16.75 pt continuous corner, no arrow and no open or close animation. Like
+those panels, it closes when another app comes to the front.
 
 ## License
 

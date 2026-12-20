@@ -16,11 +16,20 @@ TARGET = $(shell uname -m)-apple-macos$(MIN_MACOS)
 SDK_VERSION = $(shell xcrun --sdk macosx --show-sdk-version)
 PLATFORM_VERSION = -Xlinker -platform_version -Xlinker macos \
 	-Xlinker $(MIN_MACOS) -Xlinker $(SDK_VERSION)
+
+# Swift 6 language mode with what Xcode 27 gives a new app: the main actor as the
+# default isolation, the two upcoming features behind approachable concurrency,
+# and imports that each file names itself (brandbook, Concurrency settings for
+# app targets). Code that runs off the main thread says so with `nonisolated`.
+SWIFT_FLAGS = -swift-version 6 -default-isolation MainActor \
+	-enable-upcoming-feature NonisolatedNonsendingByDefault \
+	-enable-upcoming-feature InferIsolatedConformances \
+	-enable-upcoming-feature MemberImportVisibility
 DIST = dist
 ZIP = $(DIST)/Imperator-AirDrop-$(VERSION).zip
 # The GitHub release notes. check-version, release and the build numbers come
 # from imperator.mk, the release part shared by every Imperator app (brandbook).
-RELEASE_NOTES = Menu bar AirDrop utility for macOS. The app checks GitHub once a day for a newer release and shows it in the panel; updating is still by hand. Requires macOS 27.3. Ad-hoc signed with no Apple Developer ID, so Gatekeeper blocks the first launch. After moving the app to /Applications, clear the quarantine flag, and again after every update: \`xattr -dr com.apple.quarantine \"/Applications/$(APP_NAME).app\"\`.
+RELEASE_NOTES = Menu bar AirDrop utility for macOS. The menu bar panel now behaves like the system's own panels. It opens and closes instantly, and it closes when you switch to another app with Cmd-Tab. The copyright line in About is easier to read. The app checks GitHub once a day for a newer release and shows it in the panel; updating is still by hand. Requires macOS 27.3. Ad-hoc signed with no Apple Developer ID, so Gatekeeper blocks the first launch. After moving the app to /Applications, clear the quarantine flag, and again after every update: \`xattr -dr com.apple.quarantine \"/Applications/$(APP_NAME).app\"\`.
 
 .PHONY: all clean run install dist readme-screenshot
 
@@ -31,10 +40,10 @@ STAMP = build/.built
 
 all: $(STAMP)
 
-$(STAMP): $(SOURCES) Resources/Info.plist Resources/AppIcon.icns Resources/AirDropIcon.png Resources/AirDropIcon@2x.png
+$(STAMP): $(SOURCES) Makefile Resources/Info.plist Resources/AppIcon.icns Resources/AirDropIcon.png Resources/AirDropIcon@2x.png
 	@mkdir -p "$(BUNDLE)/Contents/MacOS"
 	@mkdir -p "$(BUNDLE)/Contents/Resources"
-	swiftc $(SOURCES) -target $(TARGET) $(PLATFORM_VERSION) -o "$(BINARY)" -framework Cocoa -framework SwiftUI -framework ServiceManagement
+	swiftc $(SOURCES) $(SWIFT_FLAGS) -target $(TARGET) $(PLATFORM_VERSION) -o "$(BINARY)" -framework Cocoa -framework SwiftUI -framework ServiceManagement
 	cp Resources/Info.plist "$(BUNDLE)/Contents/Info.plist"
 	cp Resources/AppIcon.icns "$(BUNDLE)/Contents/Resources/AppIcon.icns"
 	cp Resources/AirDropIcon.png "$(BUNDLE)/Contents/Resources/AirDropIcon.png"

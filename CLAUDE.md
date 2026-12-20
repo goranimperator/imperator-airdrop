@@ -62,6 +62,16 @@ Expect `minos 27.3` and the installed SDK, `sdk 27.3` on Xcode 27.3. Once Xcode
 moves on, an `sdk` still equal to `minos` means the linker flags did not take and
 every control in the app is the old generation.
 
+`SWIFT_FLAGS` in the Makefile builds in Swift 6 language mode with what Xcode 27
+gives a new app: `-default-isolation MainActor` plus the upcoming features
+`NonisolatedNonsendingByDefault`, `InferIsolatedConformances` and
+`MemberImportVisibility` (brandbook, Concurrency settings for app targets). All
+code is main actor code unless it says otherwise, and Swift 6 checks that at run
+time: a closure AppKit calls off the main thread traps if the compiler took it for
+main actor code, often with no warning at build time. Code that runs off the main
+thread is marked `nonisolated`, as `DropTargetView.makeBadge` is for NSImage's
+drawing handler. Each file imports every module whose members it uses.
+
 Measured on macOS 27: a SwiftUI `Toggle` in `.switch` style reports a fitting
 size of 54x24pt, and `controlSize` no longer changes it. That is the view's
 fitting size, not what macOS draws: the system switch in System Settings is
@@ -76,8 +86,9 @@ centre). The header glyph fills its 16pt image, so it needs no pull-out (9.1).
 ## Menu bar panel
 
 The menu bar surface is `MenuBarPanel`, an `NSPanel` the app draws itself, not an
-`NSPopover`. The measurements and the reasoning live in `Sources/MenuBarPanel.swift`;
-do not restate them from memory here, read them there.
+`NSPopover`. The measurements and the reasoning live in brandbook section 6.1
+(`BRANDBOOK.md` in `imperator-apps-brandbook`); `Sources/MenuBarPanel.swift` only
+points there. Do not restate them from memory, read them there.
 
 The short version, all of it measured rather than assumed:
 
@@ -92,9 +103,16 @@ The short version, all of it measured rather than assumed:
 - No arrow and no open or close animation. macOS 27's own menu bar panels have
   neither.
 
-`MenuBarPanel` owns its own outside-click monitor, its Escape monitor and the
-exception that leaves the status item's own click to the button. The app no longer
-installs any of those itself.
+`MenuBarPanel` owns its own outside-click monitor, its Escape monitor, the observer
+that closes it when the app resigns active (Cmd-Tab, another app in front), and the
+exception that leaves the status item's own click to the button. The app installs
+none of those itself.
+
+`hidesOnDeactivate` is false (brandbook 6.1): a panel AppKit only hid kept its
+monitors, and every click in every other app woke this one until the next click on
+the status item. The resign observer closes the panel instead, except while the mouse
+button is down on the status item: macOS 27 resigns the app before the item's action
+arrives, and closing there let that action open the panel again.
 
 The SwiftUI content paints brandbook 6.1's `.black.opacity(0.15)` over the panel's
 `.popover` material. That tint was correctly absent while the app used an
@@ -114,7 +132,7 @@ on the alpha = 0.5 edge (brandbook 6.1): it should match within about 0.25px rms
 
 macOS menu bar utility app. Hybrid SwiftUI + AppKit:
 
-- **SwiftUI** -- app lifecycle only (`@main` entry point with `@NSApplicationDelegateAdaptor`)
+- **SwiftUI** -- app lifecycle (`@main` entry point with `@NSApplicationDelegateAdaptor`), and the content of the menu bar panel and the About panel, hosted in AppKit windows
 - **AppKit** -- everything else (status bar, drag-and-drop, windows)
 
 Five source files in `Sources/`:
@@ -138,9 +156,9 @@ Click detection is manual (no `statusItem.menu` set, because that blocks double-
 - **Right click** -- toggles the panel immediately
 
 The panel hosts `PopoverContentView` (SwiftUI) in an `NSHostingView`. Dismissal is
-the panel's own: `MenuBarPanel` installs the outside-click and Escape monitors and
-leaves a click on the status item to the button's action, so the toggle does not
-race its own dismissal.
+the panel's own: `MenuBarPanel` installs the outside-click and Escape monitors,
+closes when the app resigns active, and leaves a click on the status item to the
+button's action, so the toggle does not race its own dismissal.
 
 Double click is detected by comparing `event.timestamp` of consecutive clicks
 against the app's own 0.5s window, never from `event.clickCount`. On macOS 27 the
@@ -194,7 +212,7 @@ real build back.
 
 ## AirDrop
 
-Uses `NSSharingService(named: .sendViaAirDrop)`. Auto-triggers after 1s hover during drag (reads URLs from drag pasteboard via timer). A badge window (18x18 borderless `NSWindow`) follows the cursor during drag hover. The badge is drawn in code (`DragStatusView.makeBadge`): the white AirDrop symbol on a `NSColor.systemBlue` disc, like the AirDrop icon in Finder's sidebar. The blue is a declared exception to the brandbook's no-macOS-blue rule (brandbook decision D-67).
+Uses `NSSharingService(named: .sendViaAirDrop)`. Auto-triggers after 1s hover during drag (reads URLs from drag pasteboard via timer). A badge window (18x18 borderless `NSWindow`) follows the cursor during drag hover. The badge is drawn in code (`DropTargetView.makeBadge`): the white AirDrop symbol on a `NSColor.systemBlue` disc, like the AirDrop icon in Finder's sidebar. The blue is a declared exception to the brandbook's no-macOS-blue rule (brandbook decision D-67).
 
 ## Brand Guidelines
 
@@ -209,10 +227,10 @@ Follows the Imperator Apps BrandBook (`github.com/goranimperator/imperator-apps-
 
 ## Resources
 
-PNG assets in `Resources/` -- menu bar icon (AirDropIcon), app icon (AppIcon.icns). Menu bar icon uses `isTemplate = true` for system tinting. The drag badge has no image file: it is drawn in code (`DragStatusView.makeBadge`).
+PNG assets in `Resources/` -- menu bar icon (AirDropIcon), app icon (AppIcon.icns). Menu bar icon uses `isTemplate = true` for system tinting. The drag badge has no image file: it is drawn in code (`DropTargetView.makeBadge`).
 
 ## Git
 
-- `origin` -> `git@github.com:goranimperator/imperator-airdrop.git` (private). The
+- `origin` -> `git@github.com:goranimperator/imperator-airdrop.git` (public). The
   only remote; the GitLab one was removed when the repo moved.
 - Commit messages in English

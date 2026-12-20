@@ -7,7 +7,7 @@ enum AppColors {
     static let brand = Color(red: 0xa0/255.0, green: 0x18/255.0, blue: 0x18/255.0)
 }
 
-class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
+class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var panel: MenuBarPanel!
     private var aboutPanel: NSPanel?
@@ -34,8 +34,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private func openPanelForScreenshot() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, let button = self.statusItem.button else { return }
-            // AppKit runs this on the main thread; the app builds in Swift 5 mode.
-            MainActor.assumeIsolated { LaunchAtLogin.shared.refresh() }
+            LaunchAtLogin.shared.refresh()
             self.panel.show(from: button)
             NSApp.activate(ignoringOtherApps: true)
             self.panel.makeKey()
@@ -102,8 +101,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             closePopover()
         } else {
             guard let button = statusItem.button else { return }
-            // AppKit runs this on the main thread; the app builds in Swift 5 mode.
-            MainActor.assumeIsolated { LaunchAtLogin.shared.refresh() }
+            LaunchAtLogin.shared.refresh()
             panel.show(from: button)
             // Active and key, or AppKit draws the switches in their inactive grey and
             // Escape goes to the app in front (brandbook 6.1).
@@ -330,9 +328,34 @@ final class LaunchAtLogin {
     static let shared = LaunchAtLogin()
 
     private(set) var isEnabled = SMAppService.mainApp.status == .enabled
+    @ObservationIgnored private var observer: NSObjectProtocol?
+    /// Each read takes a ticket, and only the newest may write: a read started before a
+    /// click could otherwise land after it and turn the switch back.
+    @ObservationIgnored private var generation = 0
 
+    /// One observer for the whole app: each switch used to refresh on every activation.
+    private init() {
+        observer = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+    }
+
+    /// Asks the login items service off the main thread; the answer lands on main.
     func refresh() {
-        isEnabled = SMAppService.mainApp.status == .enabled
+        generation += 1
+        let ticket = generation
+        Task {
+            let enabled = await Self.readStatus()
+            guard ticket == generation, isEnabled != enabled else { return }
+            isEnabled = enabled
+        }
+    }
+
+    @concurrent
+    nonisolated private static func readStatus() async -> Bool {
+        return SMAppService.mainApp.status == .enabled
     }
 
     /// The click, and the only path that writes.
@@ -370,9 +393,6 @@ struct LaunchAtLoginToggle: View {
         .frame(height: 16)
         // Login Items can change in System Settings: read macOS again whenever it shows.
         .onAppear { login.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            login.refresh()
-        }
     }
 }
 
@@ -481,7 +501,7 @@ struct AboutView: View {
 
             Text(AboutView.copyrightText())
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
 
             // A Button rather than a Text with a tap gesture: a tap gesture is
             // reachable by the mouse alone, and this is the one link in the app.

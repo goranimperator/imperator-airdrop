@@ -2,7 +2,6 @@ import Cocoa
 
 class DropTargetView: NSView {
     weak var button: NSStatusBarButton?
-    weak var statusItem: NSStatusItem?
     var onTogglePopover: (() -> Void)?
     var onClosePopover: (() -> Void)?
     private var hoverTimer: Timer?

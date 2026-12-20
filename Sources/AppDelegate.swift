@@ -59,7 +59,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         let dropTarget = DropTargetView(frame: button.bounds)
         dropTarget.autoresizingMask = [.width, .height]
         dropTarget.button = button
-        dropTarget.statusItem = statusItem
         dropTarget.onTogglePopover = { [weak self] in self?.togglePopover() }
         dropTarget.onClosePopover = { [weak self] in self?.closePopover() }
         button.addSubview(dropTarget)

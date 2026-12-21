@@ -58,7 +58,7 @@ class DropTargetView: NSView {
 
     private func openAirDropInFinder() {
         onClosePopover?()
-        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app"))
+        NSWorkspace.shared.open(URL(filePath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app", directoryHint: .checkFileSystem))
     }
 
     override func rightMouseDown(with event: NSEvent) {

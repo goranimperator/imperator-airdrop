@@ -16,7 +16,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         NSApp.appearance = NSAppearance(named: .darkAqua)
         UserDefaults.standard.set(0, forKey: "AppleAccentColor")
-        ProcessInfo.processInfo.setValue("Imperator AirDrop", forKey: "processName")
+        ProcessInfo.processInfo.processName = "Imperator AirDrop"
 
         setupPopover()
         setupStatusItem()
@@ -131,7 +131,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
 
     @objc private func openAirDrop() {
-        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app"))
+        NSWorkspace.shared.open(URL(filePath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app", directoryHint: .checkFileSystem))
     }
 }
 
@@ -175,7 +175,7 @@ struct PopoverContentView: View {
                     .foregroundStyle(Color.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(AppColors.brand))
+                    .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(AppColors.brand) }
                     .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .buttonStyle(PressedButtonStyle())
@@ -271,7 +271,7 @@ struct PopoverContentView: View {
                 Text("Check for updates")
                     .font(.caption)
                 Spacer()
-                Toggle("", isOn: $checkForUpdates)
+                Toggle("Check for updates", isOn: $checkForUpdates)
                     .toggleStyle(.switch)
                     .tint(AppColors.brand)
                     // scaleEffect shrinks the drawing but not the layout frame,
@@ -382,7 +382,7 @@ struct LaunchAtLoginToggle: View {
             Text("Open at Login")
                 .font(.caption)
             // A binding with an action, never onChange: the click is the only write.
-            Toggle("", isOn: Binding(get: { isOn }, set: { login.set($0) }))
+            Toggle("Open at Login", isOn: Binding(get: { isOn }, set: { login.set($0) }))
                 .toggleStyle(.switch)
                 .scaleEffect(0.55, anchor: .leading)
                 .tint(AppColors.brand)
@@ -399,10 +399,12 @@ struct LaunchAtLoginToggle: View {
 /// Brandbook 7.1: a button has no hover state. Full opacity at all times; the
 /// only feedback is 0.7 while the mouse button is held down.
 struct PressedButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(.primary)
-            .opacity(configuration.isPressed ? 0.7 : 1.0)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1.0) : 0.4)
     }
 }
 

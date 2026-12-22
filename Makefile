@@ -29,7 +29,7 @@ DIST = dist
 ZIP = $(DIST)/Imperator-AirDrop-$(VERSION).zip
 # The GitHub release notes. check-version, release and the build numbers come
 # from imperator.mk, the release part shared by every Imperator app (brandbook).
-RELEASE_NOTES = Menu bar AirDrop utility for macOS. The menu bar panel now behaves like the system's own panels. It opens and closes instantly, and it closes when you switch to another app with Cmd-Tab. The copyright line in About is easier to read. The app checks GitHub once a day for a newer release and shows it in the panel; updating is still by hand. Requires macOS 27.3. Ad-hoc signed with no Apple Developer ID, so Gatekeeper blocks the first launch. After moving the app to /Applications, clear the quarantine flag, and again after every update: \`xattr -dr com.apple.quarantine \"/Applications/$(APP_NAME).app\"\`.
+RELEASE_NOTES = Menu bar AirDrop utility for macOS. Hold a file over the menu bar icon and macOS shows its own green plus beside the pointer, the one Finder shows for a copy. The menu bar icon now has a name and can be pressed with VoiceOver, which opens the panel. A right click straight after a left click no longer opens the panel and shuts it again. Cmd-comma no longer opens an empty Settings window. The app checks GitHub once a day for a newer release and shows it in the panel; updating is still by hand. Requires macOS 27.3. Ad-hoc signed with no Apple Developer ID, so Gatekeeper blocks the first launch. After moving the app to /Applications, clear the quarantine flag, and again after every update: \`xattr -dr com.apple.quarantine \"/Applications/$(APP_NAME).app\"\`.
 
 .PHONY: all clean run install dist readme-screenshot
 

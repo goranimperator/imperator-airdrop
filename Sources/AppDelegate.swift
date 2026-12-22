@@ -54,6 +54,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         image?.size = NSSize(width: 14, height: 14)
         button.image = image
         button.toolTip = "Drop a file here to send via AirDrop"
+        // The overlay below takes every mouse click. VoiceOver and other assistive
+        // tools press the button itself, so it needs a name and an action of its own.
+        button.setAccessibilityLabel("Imperator AirDrop")
+        button.target = self
+        button.action = #selector(togglePopover)
 
         let dropTarget = DropTargetView(frame: button.bounds)
         dropTarget.autoresizingMask = [.width, .height]

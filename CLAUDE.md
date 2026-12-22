@@ -153,7 +153,8 @@ Click detection is manual (no `statusItem.menu` set, because that blocks double-
 
 - **Single click** -- 0.5s timer, then toggles the `MenuBarPanel`
 - **Double click** -- second click within 0.5s of the first cancels the timer and opens Finder AirDrop
-- **Right click** -- toggles the panel immediately
+- **Right click** -- toggles the panel immediately, and drops a left click that is still waiting out its window, which would toggle the panel straight back shut
+- **Accessibility press** (`AXPress`, what VoiceOver sends) -- goes to the button itself, never to the overlay, so `setupStatusItem()` gives the button a name and `togglePopover` as its action. Mouse clicks stop at the overlay and do not reach that action
 
 The panel hosts `PopoverContentView` (SwiftUI) in an `NSHostingView`. Dismissal is
 the panel's own: `MenuBarPanel` installs the outside-click and Escape monitors,

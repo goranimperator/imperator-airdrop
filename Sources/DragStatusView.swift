@@ -35,9 +35,7 @@ class DropTargetView: NSView {
         // silently degrades into two single clicks.
         if let last = lastClickTime,
            event.timestamp - last <= Self.doubleClickWindow {
-            lastClickTime = nil
-            clickTimer?.invalidate()
-            clickTimer = nil
+            cancelPendingClick()
             openAirDropInFinder()
             return
         }
@@ -61,7 +59,16 @@ class DropTargetView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        // A left click still waiting out its double-click window would toggle the
+        // panel this click opens straight back shut.
+        cancelPendingClick()
         showMenu()
+    }
+
+    private func cancelPendingClick() {
+        clickTimer?.invalidate()
+        clickTimer = nil
+        lastClickTime = nil
     }
 
     private func showMenu() {
@@ -90,6 +97,8 @@ class DropTargetView: NSView {
         hasFiredAirDrop = false
 
         hoverPasteboard = sender.draggingPasteboard
+        // One timer at a time, as in mouseDown: a second one would open AirDrop twice.
+        cancelTimer()
         hoverTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: false) { [weak self] _ in
             // Scheduled from a drag event on the main thread, so it fires on the main run loop.
             MainActor.assumeIsolated {

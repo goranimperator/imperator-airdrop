@@ -53,6 +53,9 @@ opens immediately.
 
 **Right click** opens the same panel as a single click, with no delay.
 
+**VoiceOver** and other assistive tools can press the icon too. The panel then opens
+at once, with no delay.
+
 **Updates.** Once a day the app asks GitHub whether a newer release is out. If
 one is, the **Updates** section of the panel opens itself and shows it with a
 **Download** button that opens the release page, and macOS shows one

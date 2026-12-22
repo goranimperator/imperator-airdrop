@@ -10,7 +10,6 @@ class DropTargetView: NSView {
     /// block cannot capture it.
     private var hoverPasteboard: NSPasteboard?
     private var hasFiredAirDrop = false
-    private var badgeWindow: NSWindow?
     private var clickTimer: Timer?
 
     override init(frame frameRect: NSRect) {
@@ -69,73 +68,14 @@ class DropTargetView: NSView {
         onTogglePopover?()
     }
 
-    // MARK: - Badge Window
-
-    private func showBadge(near sender: NSDraggingInfo) {
-        if badgeWindow == nil {
-            let size: CGFloat = 18
-            let win = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: size, height: size),
-                styleMask: [.borderless],
-                backing: .buffered,
-                defer: false
-            )
-            win.isOpaque = false
-            win.backgroundColor = .clear
-            win.level = .statusBar + 1
-            win.ignoresMouseEvents = true
-            win.hasShadow = false
-
-            let imageView = NSImageView(frame: NSRect(x: 0, y: 0, width: size, height: size))
-            imageView.image = Self.makeBadge(size: size)
-            imageView.imageScaling = .scaleProportionallyUpOrDown
-            win.contentView = imageView
-
-            badgeWindow = win
-        }
-
-        updateBadgePosition(sender)
-        badgeWindow?.orderFront(nil)
-    }
-
-    /// A white AirDrop symbol on a macOS system blue disc, the way the AirDrop
-    /// icon looks in Finder's sidebar. The blue is a declared exception to
-    /// brandbook section 14 (decision D-67): it mirrors a system symbol the user
-    /// already knows, so it reads as "AirDrop" at a glance beside the pointer.
-    ///
-    /// Nonisolated: NSImage.h says the drawing handler may be invoked on whatever
-    /// thread the image is drawn on. Main actor code there would trap off the main
-    /// thread, so the handlers touch nothing but their own drawing.
-    nonisolated private static func makeBadge(size: CGFloat) -> NSImage {
-        NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
-            NSColor.systemBlue.setFill()
-            NSBezierPath(ovalIn: rect).fill()
-            if let symbol = Bundle.main.image(forResource: "AirDropIcon") {
-                let inset = rect.insetBy(dx: rect.width * 0.2, dy: rect.height * 0.2)
-                let white = NSImage(size: inset.size, flipped: false) { r in
-                    symbol.draw(in: r)
-                    NSColor.white.set()
-                    r.fill(using: .sourceAtop)
-                    return true
-                }
-                white.draw(in: inset)
-            }
-            return true
-        }
-    }
-
-    private func updateBadgePosition(_ sender: NSDraggingInfo) {
-        guard let win = badgeWindow, let sourceWindow = self.window else { return }
-        let localPoint = sender.draggingLocation
-        let screenPoint = sourceWindow.convertPoint(toScreen: localPoint)
-        win.setFrameOrigin(NSPoint(x: screenPoint.x + 14, y: screenPoint.y - 22))
-    }
-
-    private func hideBadge() {
-        badgeWindow?.orderOut(nil)
-    }
-
     // MARK: - Drag and Drop
+
+    /// `.copy` makes macOS draw its own green + beside the pointer, the one Finder
+    /// shows for a copy. `.generic` draws nothing: it is the answer for a source that
+    /// offers no copy, and once the hover has opened AirDrop, so the + goes away then.
+    private func dragOperation(for sender: NSDraggingInfo) -> NSDragOperation {
+        !hasFiredAirDrop && sender.draggingSourceOperationMask.contains(.copy) ? .copy : .generic
+    }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         guard sender.draggingPasteboard.canReadObject(
@@ -147,7 +87,6 @@ class DropTargetView: NSView {
 
         onClosePopover?()
         button?.highlight(true)
-        showBadge(near: sender)
         hasFiredAirDrop = false
 
         hoverPasteboard = sender.draggingPasteboard
@@ -159,17 +98,15 @@ class DropTargetView: NSView {
             }
         }
 
-        return .generic
+        return dragOperation(for: sender)
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        updateBadgePosition(sender)
-        return .generic
+        dragOperation(for: sender)
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
         cancelTimer()
-        hideBadge()
         button?.highlight(false)
     }
 
@@ -179,7 +116,6 @@ class DropTargetView: NSView {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         cancelTimer()
-        hideBadge()
         button?.highlight(false)
 
         if hasFiredAirDrop { return true }
@@ -205,7 +141,6 @@ class DropTargetView: NSView {
         }
 
         hasFiredAirDrop = true
-        hideBadge()
         button?.highlight(false)
         sendViaAirDrop(urls: urls)
     }

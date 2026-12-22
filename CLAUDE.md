@@ -69,8 +69,8 @@ gives a new app: `-default-isolation MainActor` plus the upcoming features
 code is main actor code unless it says otherwise, and Swift 6 checks that at run
 time: a closure AppKit calls off the main thread traps if the compiler took it for
 main actor code, often with no warning at build time. Code that runs off the main
-thread is marked `nonisolated`, as `DropTargetView.makeBadge` is for NSImage's
-drawing handler. Each file imports every module whose members it uses.
+thread is marked `nonisolated`, as `LaunchAtLogin.readStatus` is for the login items
+service. Each file imports every module whose members it uses.
 
 Measured on macOS 27: a SwiftUI `Toggle` in `.switch` style reports a fitting
 size of 54x24pt, and `controlSize` no longer changes it. That is the view's
@@ -212,7 +212,7 @@ real build back.
 
 ## AirDrop
 
-Uses `NSSharingService(named: .sendViaAirDrop)`. Auto-triggers after 1s hover during drag (reads URLs from drag pasteboard via timer). A badge window (18x18 borderless `NSWindow`) follows the cursor during drag hover. The badge is drawn in code (`DropTargetView.makeBadge`): the white AirDrop symbol on a `NSColor.systemBlue` disc, like the AirDrop icon in Finder's sidebar. The blue is a declared exception to the brandbook's no-macOS-blue rule (brandbook decision D-67).
+Uses `NSSharingService(named: .sendViaAirDrop)`. Auto-triggers after 1s hover during drag (reads URLs from drag pasteboard via timer). While a file is held over the icon macOS shows its own green + beside the pointer, because `DropTargetView.dragOperation(for:)` answers `.copy`; the app draws no badge. Once the hover has opened AirDrop the answer turns to `.generic`, which takes the + away.
 
 ## Brand Guidelines
 
@@ -227,7 +227,7 @@ Follows the Imperator Apps BrandBook (`github.com/goranimperator/imperator-apps-
 
 ## Resources
 
-PNG assets in `Resources/` -- menu bar icon (AirDropIcon), app icon (AppIcon.icns). Menu bar icon uses `isTemplate = true` for system tinting. The drag badge has no image file: it is drawn in code (`DropTargetView.makeBadge`).
+PNG assets in `Resources/` -- menu bar icon (AirDropIcon), app icon (AppIcon.icns). Menu bar icon uses `isTemplate = true` for system tinting.
 
 ## Git
 

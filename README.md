@@ -47,9 +47,9 @@ are not on your way to a double click. That pause is deliberate, not a hang.
 AirDrop window in Finder.
 
 **Drag files onto the icon** to send them. Hold the drag still over the icon and
-after one second AirDrop fires on its own -- a blue AirDrop badge follows the cursor
-while that timer runs. Drop the files instead of waiting and the share sheet opens
-immediately.
+after one second AirDrop fires on its own -- macOS shows its green + beside the
+cursor while that timer runs. Drop the files instead of waiting and the share sheet
+opens immediately.
 
 **Right click** opens the same panel as a single click, with no delay.
 

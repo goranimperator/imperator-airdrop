@@ -51,6 +51,9 @@ after one second AirDrop fires on its own -- macOS shows its green + beside the
 cursor while that timer runs. Drop the files instead of waiting and the share sheet
 opens immediately.
 
+Some apps write the file only when you drop it. Waiting does not send those: drop
+the file on the icon, and the share sheet opens once the app has written it.
+
 **Right click** opens the same panel as a single click, with no delay.
 
 **VoiceOver** and other assistive tools can press the icon too. The panel then opens
@@ -105,6 +108,13 @@ make clean
 ```
 
 ```bash
+make test
+```
+
+Runs the tests in `Tests/` from the terminal. They open no window and use no network.
+`make dist` and `make release` run them first.
+
+```bash
 make readme-screenshot
 ```
 
@@ -154,7 +164,9 @@ otool -l "build/Imperator AirDrop.app/Contents/MacOS/ImperatorAirdrop" | awk '/L
 | `Sources/AppDelegate.swift` | Status bar, menu bar panel, About panel |
 | `Sources/MenuBarPanel.swift` | The menu bar panel the app draws itself |
 | `Sources/DragStatusView.swift` | Drag-and-drop and click handling |
+| `Sources/AirDrop.swift` | Opens AirDrop, sends files, and says why when it cannot |
 | `Sources/UpdateChecker.swift` | The daily update check and its notification |
+| `Tests/` | What `make test` runs |
 | `Resources/` | Icons, the README screenshot and `Info.plist` |
 | `Makefile` | Build, install, `dist`, the README screenshot and the release notes |
 | `imperator.mk` | The release part shared by every Imperator app, copied from the brandbook |

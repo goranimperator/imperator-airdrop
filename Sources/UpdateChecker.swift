@@ -36,11 +36,11 @@ final class UpdateChecker: NSObject {
 
     private(set) var status: Status = .idle
 
-    /// The newer release, if there is one. Drives the row in the menu bar panel.
-    var available: Release? {
-        if case .available(let release) = status { return release }
-        return nil
-    }
+    /// The newer release, if there is one. Drives the row in the menu bar panel. Kept
+    /// apart from `status`: a later check passes through `.checking` and can end in
+    /// `.failed`, and neither says the release went away. Only a successful check changes
+    /// it. It is stored, so a relaunch before the next check is due still shows the row.
+    private(set) var available: Release?
 
     // The three lines that differ per app. `repoSlug` is the name GitHub uses,
     // checked with `gh api repos/goranimperator/imperator-airdrop --jq .full_name`.
@@ -53,6 +53,8 @@ final class UpdateChecker: NSObject {
     static let enabledKey = "checkForUpdates"
     private static let lastCheckKey = "lastUpdateCheck"
     private static let notifiedKey = "notifiedUpdateVersion"
+    private static let knownVersionKey = "knownUpdateVersion"
+    private static let knownPageKey = "knownUpdatePage"
     private static let interval: TimeInterval = 24 * 60 * 60
     private static let latestURL = URL(string: "https://api.github.com/repos/\(repoSlug)/releases/latest")!
 
@@ -77,7 +79,12 @@ final class UpdateChecker: NSObject {
         timer = Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { _ in
             Task { @MainActor in UpdateChecker.shared.checkIfDue() }
         }
-        checkIfDue()
+        // One turn later, when the panel's content is up: it opens the UPDATES accordion
+        // when it sees `status` change, and a release restored before that stays hidden.
+        Task {
+            restoreAvailable()
+            checkIfDue()
+        }
     }
 
     func checkIfDue() {
@@ -110,10 +117,12 @@ final class UpdateChecker: NSObject {
 
             let version = latest.tagName.hasPrefix("v") ? String(latest.tagName.dropFirst()) : latest.tagName
             guard Self.isNewer(version, than: Self.currentVersion) else {
+                setAvailable(nil)
                 status = .upToDate
                 return
             }
             let release = Release(version: version, page: latest.htmlURL)
+            setAvailable(release)
             status = .available(release)
             await notifyOnce(release)
         } catch {
@@ -121,11 +130,35 @@ final class UpdateChecker: NSObject {
         }
     }
 
-    /// Opens a release page, and only a GitHub page over HTTPS: the link comes
-    /// from a network response, and nothing else should be opened from it.
+    private func setAvailable(_ release: Release?) {
+        available = release
+        UserDefaults.standard.set(release?.version, forKey: Self.knownVersionKey)
+        UserDefaults.standard.set(release?.page.absoluteString, forKey: Self.knownPageKey)
+    }
+
+    /// Brings back the release an earlier run found, unless the app has caught up with
+    /// it since. The page comes from storage, so it passes the same test as a fresh link.
+    func restoreAvailable() {
+        guard let version = UserDefaults.standard.string(forKey: Self.knownVersionKey),
+              let page = UserDefaults.standard.string(forKey: Self.knownPageKey).flatMap({ URL(string: $0) }),
+              Self.isGitHubPage(page), Self.isNewer(version, than: Self.currentVersion) else {
+            setAvailable(nil)
+            return
+        }
+        let release = Release(version: version, page: page)
+        available = release
+        status = .available(release)
+    }
+
+    /// Opens a release page, and only a GitHub page over HTTPS: the link comes from a
+    /// network response or from storage, and nothing else should be opened from it.
     static func open(_ url: URL) {
-        guard url.scheme == "https", url.host(percentEncoded: false) == "github.com" else { return }
+        guard isGitHubPage(url) else { return }
         NSWorkspace.shared.open(url)
+    }
+
+    private static func isGitHubPage(_ url: URL) -> Bool {
+        url.scheme == "https" && url.host(percentEncoded: false) == "github.com"
     }
 
     /// Numeric comparison, component by component, so 1.0.10 is newer than

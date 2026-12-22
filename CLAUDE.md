@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 make install                  # Clean build, kill old process, install to /Applications, launch
 make run                      # Clean build, launch from build/
 make clean                    # Remove build/
+make test                     # Compile Tests/ with the app's sources and run them; dist runs it first
 make readme-screenshot        # Open the panel via --readme-screenshot, capture it to Resources/Screenshot.png
 make dist VERSION=1.0.0       # Build + zip to dist/ -- no git or remote writes
 make release VERSION=1.0.0    # Bump Info.plist, commit, tag, push, publish GitHub release
@@ -62,7 +63,8 @@ Expect `minos 27.3` and the installed SDK, `sdk 27.3` on Xcode 27.3. Once Xcode
 moves on, an `sdk` still equal to `minos` means the linker flags did not take and
 every control in the app is the old generation.
 
-`SWIFT_FLAGS` in the Makefile builds in Swift 6 language mode with what Xcode 27
+`SWIFT_FLAGS` in the Makefile optimises with `-O -wmo`, since `swiftc` does neither
+unless it is asked to, and builds in Swift 6 language mode with what Xcode 27
 gives a new app: `-default-isolation MainActor` plus the upcoming features
 `NonisolatedNonsendingByDefault`, `InferIsolatedConformances` and
 `MemberImportVisibility` (brandbook, Concurrency settings for app targets). All
@@ -135,14 +137,15 @@ macOS menu bar utility app. Hybrid SwiftUI + AppKit:
 - **SwiftUI** -- app lifecycle (`@main` entry point with `@NSApplicationDelegateAdaptor`), and the content of the menu bar panel and the About panel, hosted in AppKit windows
 - **AppKit** -- everything else (status bar, drag-and-drop, windows)
 
-Five source files in `Sources/`:
+Six source files in `Sources/`:
 
 | File | Role |
 |------|------|
 | `ImperatorAirdropApp.swift` | SwiftUI entry point, delegates to AppDelegate |
 | `AppDelegate.swift` | Status bar setup, menu bar panel, About panel, dark mode/accent color |
 | `MenuBarPanel.swift` | The menu bar surface: an NSPanel the app draws, with its own dismissal monitors |
-| `DragStatusView.swift` | NSView subclass overlaid on status bar button -- handles drag-and-drop, click detection, AirDrop triggering |
+| `DragStatusView.swift` | NSView subclass overlaid on status bar button -- handles click detection, drag-and-drop and promised files |
+| `AirDrop.swift` | Opens the AirDrop window, sends files, and shows the alerts for when it cannot |
 | `UpdateChecker.swift` | Daily check of GitHub's latest release, the update row's state, one notification per version |
 
 Key pattern: `DropTargetView` is added as a transparent subview on `NSStatusBarButton` because status bar buttons don't natively support drag-and-drop. This subview intercepts all mouse and drag events.
@@ -171,17 +174,44 @@ out the whole window before the panel may open. The pending timer is also
 invalidated before a new one is scheduled, or two clicks too slow to pair up
 schedule two timers and toggle the panel open and straight back shut.
 
+## Tests
+
+`make test` compiles `Tests/` together with the app's own sources, all but the entry
+point, into one command line program and runs it. There is no Xcode project and no
+test framework: `expect` in `Tests/main.swift` compares and counts. The tests cover
+the double-click window, the hover timer, the drop, the text about missing files, and
+the update checker against a stand-in for GitHub.
+
+- The clicks and drags run in real time, side by side, because the half second and
+  the one second are what they test.
+- AppKit hands over promised files only inside a real drop and throws at any other
+  time. The tests stop at the answer to the drag, so check a change in
+  `DropTargetView.receive(_:with:)` with a real drag.
+- A scripted drag needs about eight mouse events over the icon, as a hand gives. After
+  fewer, macOS may tell the status item about the drag only on release, or never, and
+  then the one second does not start or the drop does not reach the app. Files and
+  promised files behave alike, and so did v1.2.0.1.
+- macOS leaves an empty `airdrop-tests.plist` in `~/Library/Preferences` after a run.
+
 ## Update checker
 
-`UpdateChecker.swift` is the shared Imperator update checker, taken from the
-DockFolders implementation with only the three per-app constants changed. It is
-the app's only network traffic, and it is there on purpose: do not remove it as
-network code nobody asked for, and do not widen what it sends.
+`UpdateChecker.swift` is the shared Imperator update checker and follows the
+brandbook's recipe (`UPDATE-CHECKER.md` in `imperator-apps-brandbook`). Besides the
+three per-app constants, two things in `start()` differ. The hourly timer is made with
+`scheduledTimer` and a `Task`, which does the same as the recipe's form. And a stored
+release is restored one turn later, because this app's accordion does not read `status`
+when it appears. Once the accordion takes `initial: true` (brandbook 7.4), restore at
+once as the recipe does. The checker is the app's only network traffic, and it is there on
+purpose: do not remove it as network code nobody asked for, and do not widen what it
+sends.
 
 - One `GET` a day to `api.github.com/repos/goranimperator/imperator-airdrop/releases/latest`,
   with the app's name and version as the User-Agent and nothing else.
 - An hourly timer checks once 24 hours have passed since the last *successful*
   check (`lastUpdateCheck`), so a failure retries within the hour.
+- A release that was found stays until a successful check says otherwise. It is stored
+  (`knownUpdateVersion`, `knownUpdatePage`), so neither a failed check nor a relaunch
+  hides it.
 - On by default. The **Check for updates** switch under `UPDATES` stores
   `checkForUpdates`; **Check Now** runs even with it off.
 - The notification permission is asked only when there is an update to report,
@@ -201,12 +231,12 @@ launch when an update first appears, because that panel row is the only place an
 available update shows once notification permission is denied. It opens and
 closes without animation, in the same step as the panel resize. The panel's
 height follows its content: `AppDelegate.refitPanel()` resizes an open
-panel in place, top edge fixed, rather than calling `show(from:)` again, which
-would install a second set of monitors.
+panel in place, top edge fixed.
 
 Verify end to end against the real release: stamp an older
 `CFBundleShortVersionString` into the installed copy, re-sign ad-hoc, delete
-`lastUpdateCheck` and `notifiedUpdateVersion`, launch, and expect
+`lastUpdateCheck`, `notifiedUpdateVersion`, `knownUpdateVersion` and
+`knownUpdatePage`, launch, and expect
 `defaults read com.goranimperator.ImperatorAirDrop lastUpdateCheck` to print a
 timestamp and the panel to show the published version. `make install` puts the
 real build back.
@@ -214,6 +244,20 @@ real build back.
 ## AirDrop
 
 Uses `NSSharingService(named: .sendViaAirDrop)`. Auto-triggers after 1s hover during drag (reads URLs from drag pasteboard via timer). While a file is held over the icon macOS shows its own green + beside the pointer, because `DropTargetView.dragOperation(for:)` answers `.copy`; the app draws no badge. Once the hover has opened AirDrop the answer turns to `.generic`, which takes the + away.
+
+Promised files (`NSFilePromiseReceiver`) are files the source writes only once they are
+dropped. They wait for the drop, because AppKit hands them over at no other time.
+`receive(_:with:)` gives each drop a folder of its own in the temporary directory and
+sends when every file has arrived. The app never deletes those folders, since AirDrop
+may still be sending from them. macOS clears its temporary folder by itself, of files
+older than three days (`com.apple.bsd.dirhelper`).
+
+`AirDrop.send` first checks that every file is still there, because AirDrop turns a
+missing file down without a reason. The check is `fileExists`: `checkResourceIsReachable`
+says yes to a broken link. Finder drags a file by its number on the disk
+(`file:///.file/id=...`), so a file deleted during the drag has no name left, and the
+alert says "The file" instead. Alerts wait for the next turn of the run loop: `runModal`
+inside the drop holds up the app the file came from until someone clicks OK.
 
 ## Brand Guidelines
 

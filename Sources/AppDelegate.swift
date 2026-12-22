@@ -70,14 +70,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupPopover() {
         let contentView = PopoverContentView(
-            openAirDropAction: { [weak self] in self?.openAirDrop() },
+            openAirDropAction: { AirDrop.openWindow() },
             aboutAction: { [weak self] in self?.showAbout() },
             quitAction: { NSApp.terminate(nil) },
             layoutChanged: { [weak self] in self?.refitPanel() }
         )
         // A MenuBarPanel rather than an NSPopover. macOS 27 draws its own menu
         // bar panels as plain rounded rectangles: a 16.75 pt continuous corner, no arrow
-        // and no animation, measured off Control Centre's Wi-Fi panel. An
+        // and no animation, measured off Control Centre's Sound panel. An
         // NSPopover draws none of that and exposes none of it for adjustment.
         // No fixed contentHeight: the update row comes and goes, so the
         // panel opens at the content's fitting size.
@@ -86,8 +86,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Resizes an open panel when its content changes height, which happens
     /// when Check Now finds a release while the panel is up. The top edge stays
-    /// under the menu bar and the panel grows downward. `show(from:)` is not
-    /// called again for this: it would install a second set of monitors.
+    /// under the menu bar and the panel grows downward.
     private func refitPanel() {
         // One run loop later, so SwiftUI has laid out the new rows first.
         DispatchQueue.main.async { [weak self] in
@@ -119,7 +118,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         panel.close()
     }
 
-    @objc private func showAbout() {
+    private func showAbout() {
         if let existing = aboutPanel, existing.isVisible {
             NSApp.activate(ignoringOtherApps: true)
             existing.makeKeyAndOrderFront(nil)
@@ -132,11 +131,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         created.makeKeyAndOrderFront(nil)
         aboutPanel = created
-    }
-
-
-    @objc private func openAirDrop() {
-        NSWorkspace.shared.open(URL(filePath: "/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app", directoryHint: .checkFileSystem))
     }
 }
 

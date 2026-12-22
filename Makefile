@@ -21,7 +21,8 @@ PLATFORM_VERSION = -Xlinker -platform_version -Xlinker macos \
 # default isolation, the two upcoming features behind approachable concurrency,
 # and imports that each file names itself (brandbook, Concurrency settings for
 # app targets). Code that runs off the main thread says so with `nonisolated`.
-SWIFT_FLAGS = -swift-version 6 -default-isolation MainActor \
+# -O and -wmo optimise the build. swiftc does neither unless it is asked to.
+SWIFT_FLAGS = -O -wmo -swift-version 6 -default-isolation MainActor \
 	-enable-upcoming-feature NonisolatedNonsendingByDefault \
 	-enable-upcoming-feature InferIsolatedConformances \
 	-enable-upcoming-feature MemberImportVisibility
@@ -29,9 +30,9 @@ DIST = dist
 ZIP = $(DIST)/Imperator-AirDrop-$(VERSION).zip
 # The GitHub release notes. check-version, release and the build numbers come
 # from imperator.mk, the release part shared by every Imperator app (brandbook).
-RELEASE_NOTES = Menu bar AirDrop utility for macOS. Hold a file over the menu bar icon and macOS shows its own green plus beside the pointer, the one Finder shows for a copy. The menu bar icon now has a name and can be pressed with VoiceOver, which opens the panel. A right click straight after a left click no longer opens the panel and shuts it again. Cmd-comma no longer opens an empty Settings window. The app checks GitHub once a day for a newer release and shows it in the panel; updating is still by hand. Requires macOS 27.3. Ad-hoc signed with no Apple Developer ID, so Gatekeeper blocks the first launch. After moving the app to /Applications, clear the quarantine flag, and again after every update: \`xattr -dr com.apple.quarantine \"/Applications/$(APP_NAME).app\"\`.
+RELEASE_NOTES = Menu bar AirDrop utility for macOS. The icon now takes files that an app writes only when you drop them, and the share sheet opens when all of them have arrived. If a file has been moved or deleted, the alert now says so. An update that the app has found now stays in the panel after a failed check and after a relaunch. The app checks GitHub once a day for a newer release and shows it in the panel. Updating is still by hand. Requires macOS 27.3 or later, Apple silicon. Ad-hoc signed with no Apple Developer ID, so Gatekeeper blocks the first launch. After moving the app to /Applications, clear the quarantine flag, and again after every update: \`xattr -dr com.apple.quarantine \"/Applications/$(APP_NAME).app\"\`.
 
-.PHONY: all clean run install dist readme-screenshot
+.PHONY: all clean run install test dist readme-screenshot
 
 # The bundle path has a space in it, and make splits a target on spaces: used as
 # a target, $(BUNDLE) was two targets and every build compiled and signed twice.
@@ -60,6 +61,14 @@ install: clean all
 	@echo "Installed: /Applications/$(APP_NAME).app"
 	open "/Applications/$(APP_NAME).app"
 
+# The app's own sources, all but the entry point, compiled together with Tests/ and
+# run from the terminal. Opens no window and uses no network. macOS prints a sandbox
+# line for every file a test reads back from its own pasteboard; it means nothing here.
+test:
+	@mkdir -p build
+	swiftc $(filter-out Sources/ImperatorAirdropApp.swift,$(SOURCES)) $(wildcard Tests/*.swift) $(SWIFT_FLAGS) -target $(TARGET) -o build/airdrop-tests
+	@bash -o pipefail -c 'build/airdrop-tests 2>&1 | grep -v sandbox_extension_consume'
+
 clean:
 	rm -rf build
 
@@ -80,7 +89,7 @@ readme-screenshot: all
 	echo "Saved: Resources/Screenshot.png (window $$win)"
 
 # Build a distributable zip. Safe -- touches nothing in git, nothing on the remote.
-dist: check-version clean all
+dist: check-version test clean all
 	@mkdir -p $(DIST)
 	rm -f "$(ZIP)"
 	ditto -c -k --sequesterRsrc --keepParent "$(BUNDLE)" "$(ZIP)"
